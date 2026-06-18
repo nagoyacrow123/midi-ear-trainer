@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0c7f6b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="练耳训练" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>音高走向与音程听辨训练器</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css?v=5" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="settings-panel" aria-label="训练设置">
+        <div class="brand">
+          <p class="eyebrow">MIDI Ear Trainer</p>
+          <h1>音高走向与音程听辨</h1>
+          <p>生成不同音色和音高组合，用来练习高低判断、走向感和音程敏感度。</p>
+        </div>
+
+        <section class="control-group" aria-labelledby="mode-title">
+          <h2 id="mode-title">训练模式</h2>
+          <div class="segmented" role="group" aria-label="训练模式">
+            <button class="segment is-active" type="button" data-mode="contour">走向</button>
+            <button class="segment" type="button" data-mode="interval">音程</button>
+            <button class="segment" type="button" data-mode="compare">高低</button>
+          </div>
+        </section>
+
+        <section class="control-group" aria-labelledby="sound-title">
+          <h2 id="sound-title">声音</h2>
+          <label>
+            音色
+            <select id="timbreSelect">
+              <optgroup label="乐器模拟">
+                <option value="piano">原声钢琴</option>
+                <option value="epiano">电钢琴</option>
+                <option value="nylon">尼龙吉他</option>
+                <option value="bass">指弹贝斯</option>
+                <option value="strings">弦乐合奏</option>
+                <option value="flute">长笛</option>
+                <option value="marimba">木琴</option>
+                <option value="bell">钟琴</option>
+              </optgroup>
+              <optgroup label="基础合成">
+                <option value="pure">纯净正弦</option>
+                <option value="pluck">合成拨弦</option>
+                <option value="pad">暖垫底</option>
+                <option value="lead">明亮主音</option>
+              </optgroup>
+            </select>
+          </label>
+          <label class="checkbox-row">
+            <input id="randomTimbre" type="checkbox" />
+            每题随机音色
+          </label>
+          <label>
+            随机范围
+            <select id="timbreScopeSelect">
+              <option value="all">全部音色</option>
+              <option value="instrument" selected>只随机乐器模拟</option>
+              <option value="synth">只随机基础合成</option>
+            </select>
+          </label>
+          <button id="previewTimbre" class="ghost-button compact wide" type="button">试听当前音色</button>
+          <label>
+            播放方式
+            <select id="playbackSelect">
+              <option value="melodic">依次播放</option>
+              <option value="harmonic">同时播放（音程模式）</option>
+            </select>
+          </label>
+          <label>
+            音量 <span id="volumeValue">70%</span>
+            <input id="volumeRange" type="range" min="20" max="100" value="70" />
+          </label>
+        </section>
+
+        <section class="control-group" aria-labelledby="range-title">
+          <h2 id="range-title">题目范围</h2>
+          <label>
+            难度
+            <select id="difficultySelect">
+              <option value="easy">入门：小范围、常见变化</option>
+              <option value="medium" selected>标准：五度内</option>
+              <option value="hard">进阶：八度内、更多走向</option>
+            </select>
+          </label>
+          <label>
+            中心音 <span id="rootValue">C4</span>
+            <input id="rootRange" type="range" min="48" max="72" value="60" />
+          </label>
+          <label>
+            走向音数 <span id="lengthValue">4</span>
+            <input id="lengthRange" type="range" min="3" max="7" value="4" />
+          </label>
+          <label>
+            速度 <span id="tempoValue">92 BPM</span>
+            <input id="tempoRange" type="range" min="54" max="150" value="92" />
+          </label>
+        </section>
+
+        <section class="control-group" aria-labelledby="goal-title">
+          <h2 id="goal-title">今日目标</h2>
+          <label>
+            每天练习
+            <select id="dailyGoalSelect">
+              <option value="10">10 题：快速热身</option>
+              <option value="20" selected>20 题：稳定练习</option>
+              <option value="30">30 题：认真训练</option>
+              <option value="50">50 题：集中强化</option>
+            </select>
+          </label>
+          <div class="goal-meter" aria-label="今日目标进度">
+            <span id="goalStatus">今天 0/20 题</span>
+            <div class="meter-track">
+              <span id="goalBar"></span>
+            </div>
+          </div>
+        </section>
+
+        <button id="resetStats" class="ghost-button" type="button">重置统计</button>
+      </aside>
+
+      <main class="trainer" aria-live="polite">
+        <header class="score-strip">
+          <div>
+            <span class="stat-label">正确率</span>
+            <strong id="accuracyValue">0%</strong>
+          </div>
+          <div>
+            <span class="stat-label">已答</span>
+            <strong id="totalValue">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">连续答对</span>
+            <strong id="streakValue">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">最佳连续</span>
+            <strong id="bestStreakValue">0</strong>
+          </div>
+          <div>
+            <span class="stat-label">今日</span>
+            <strong id="todayValue">0/20</strong>
+          </div>
+        </header>
+
+        <section id="installPanel" class="install-panel" aria-labelledby="install-title" hidden>
+          <div>
+            <h2 id="install-title">手机 App 模式</h2>
+            <p id="installText">把训练器添加到手机主屏幕后，可以像普通 App 一样打开。</p>
+          </div>
+          <div class="install-actions">
+            <button id="installApp" class="primary-button" type="button">安装到手机</button>
+            <button id="dismissInstall" class="secondary-button" type="button">稍后</button>
+          </div>
+        </section>
+
+        <section class="question-area" aria-labelledby="question-title">
+          <div class="question-topline">
+            <span id="modeBadge" class="mode-badge">走向训练</span>
+            <span id="currentTimbre" class="muted">柔和钢琴</span>
+          </div>
+          <h2 id="question-title">听完后选择音高走向</h2>
+          <p id="questionText">点击“播放题目”，听这组音整体是怎样变化的。</p>
+
+          <div class="transport" role="group" aria-label="播放控制">
+            <button id="newQuestion" class="secondary-button" type="button">新题</button>
+            <button id="playQuestion" class="primary-button" type="button">播放题目</button>
+            <button id="revealAnswer" class="secondary-button" type="button">显示答案</button>
+            <button id="downloadMidi" class="secondary-button" type="button">导出 MIDI</button>
+          </div>
+
+          <div id="answerGrid" class="answer-grid" aria-label="答案选项"></div>
+
+          <div id="feedback" class="feedback" hidden>
+            <strong id="feedbackTitle"></strong>
+            <p id="feedbackText"></p>
+          </div>
+        </section>
+
+        <section class="history-area" aria-labelledby="history-title">
+          <div class="section-heading">
+            <h2 id="history-title">最近记录</h2>
+            <span class="muted">最近 12 题</span>
+          </div>
+          <ol id="historyList" class="history-list"></ol>
+        </section>
+
+        <section class="mistake-area" aria-labelledby="mistake-title">
+          <div class="section-heading">
+            <h2 id="mistake-title">错题复听</h2>
+            <span id="mistakeCount" class="muted">0 题</span>
+          </div>
+          <p id="mistakeSummary">答错的题会自动放进这里，方便你回头专门磨耳朵。</p>
+          <div class="mistake-actions">
+            <button id="replayMistake" class="secondary-button" type="button">复听最新错题</button>
+            <button id="retryMistake" class="secondary-button" type="button">用错题再测一次</button>
+            <button id="clearMistakes" class="ghost-button compact" type="button">清空错题</button>
+          </div>
+          <ol id="mistakeList" class="mistake-list"></ol>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js?v=5"></script>
+  </body>
+</html>
