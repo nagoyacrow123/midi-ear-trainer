@@ -1,4 +1,4 @@
-const CACHE_NAME = "midi-ear-trainer-v6";
+const CACHE_NAME = "midi-ear-trainer-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,11 +8,13 @@ const ASSETS = [
   "./styles.css?v=3",
   "./styles.css?v=4",
   "./styles.css?v=5",
+  "./styles.css?v=6",
   "./app.js",
   "./app.js?v=2",
   "./app.js?v=3",
   "./app.js?v=4",
   "./app.js?v=5",
+  "./app.js?v=6",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
@@ -21,7 +23,7 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

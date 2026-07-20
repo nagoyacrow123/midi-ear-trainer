@@ -345,6 +345,33 @@ input[type="range"] {
   margin-bottom: 24px;
 }
 
+.audio-status {
+  margin: 12px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f1f4f1;
+  padding: 10px 12px;
+  color: #405049;
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.audio-status[hidden] {
+  display: none;
+}
+
+.audio-status[data-state="ready"] {
+  border-color: rgba(20, 114, 71, 0.28);
+  background: #e6f3eb;
+  color: var(--ok);
+}
+
+.audio-status[data-state="error"] {
+  border-color: rgba(164, 61, 43, 0.28);
+  background: #f9ebe8;
+  color: var(--warn);
+}
+
 .primary-button,
 .secondary-button {
   min-height: 48px;

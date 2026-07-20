@@ -11,7 +11,7 @@
     <title>音高走向与音程听辨训练器</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=5" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
   <body>
     <div class="app-shell">
@@ -175,6 +175,7 @@
             <button id="revealAnswer" class="secondary-button" type="button">显示答案</button>
             <button id="downloadMidi" class="secondary-button" type="button">导出 MIDI</button>
           </div>
+          <p id="audioStatus" class="audio-status" role="status" aria-live="polite" hidden></p>
 
           <div id="answerGrid" class="answer-grid" aria-label="答案选项"></div>
 
@@ -208,6 +209,6 @@
       </main>
     </div>
 
-    <script src="./app.js?v=5"></script>
+    <script src="./app.js?v=6"></script>
   </body>
 </html>

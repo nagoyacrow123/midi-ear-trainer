@@ -223,6 +223,7 @@
     questionText: document.querySelector("#questionText"),
     newQuestion: document.querySelector("#newQuestion"),
     playQuestion: document.querySelector("#playQuestion"),
+    audioStatus: document.querySelector("#audioStatus"),
     revealAnswer: document.querySelector("#revealAnswer"),
     downloadMidi: document.querySelector("#downloadMidi"),
     answerGrid: document.querySelector("#answerGrid"),
@@ -245,6 +246,7 @@
     audioContext: null,
     masterGain: null,
     limiter: null,
+    audioNeedsRecovery: false,
     installPrompt: null,
     stats: loadStats(),
   };
@@ -660,34 +662,95 @@
     elements.feedbackText.textContent = state.current.explanation;
   }
 
-  function ensureAudioContext() {
-    if (!state.audioContext) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      state.audioContext = new AudioContext();
-      state.masterGain = state.audioContext.createGain();
-      state.limiter = state.audioContext.createDynamicsCompressor();
-      state.limiter.threshold.setValueAtTime(-10, state.audioContext.currentTime);
-      state.limiter.knee.setValueAtTime(8, state.audioContext.currentTime);
-      state.limiter.ratio.setValueAtTime(10, state.audioContext.currentTime);
-      state.limiter.attack.setValueAtTime(0.003, state.audioContext.currentTime);
-      state.limiter.release.setValueAtTime(0.12, state.audioContext.currentTime);
-      state.masterGain.connect(state.limiter);
-      state.limiter.connect(state.audioContext.destination);
-    }
+  function setAudioStatus(message, status = "info") {
+    elements.audioStatus.hidden = !message;
+    elements.audioStatus.textContent = message;
+    elements.audioStatus.dataset.state = status;
+  }
 
-    if (state.audioContext.state === "suspended") {
-      state.audioContext.resume();
+  function configureMobileAudioSession() {
+    try {
+      if (window.navigator.audioSession && "type" in window.navigator.audioSession) {
+        window.navigator.audioSession.type = "playback";
+      }
+    } catch {
+      // Older Safari versions expose no configurable audio session.
     }
   }
 
-  function playCurrentQuestion() {
+  function createAudioGraph(AudioContext) {
+    state.audioContext = new AudioContext();
+    state.masterGain = state.audioContext.createGain();
+    state.limiter = state.audioContext.createDynamicsCompressor();
+    state.limiter.threshold.setValueAtTime(-10, state.audioContext.currentTime);
+    state.limiter.knee.setValueAtTime(8, state.audioContext.currentTime);
+    state.limiter.ratio.setValueAtTime(10, state.audioContext.currentTime);
+    state.limiter.attack.setValueAtTime(0.003, state.audioContext.currentTime);
+    state.limiter.release.setValueAtTime(0.12, state.audioContext.currentTime);
+    state.masterGain.connect(state.limiter);
+    state.limiter.connect(state.audioContext.destination);
+  }
+
+  function playUnlockPulse(context) {
+    const buffer = context.createBuffer(1, 1, context.sampleRate);
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    gain.gain.setValueAtTime(0.000001, context.currentTime);
+    source.connect(gain);
+    gain.connect(context.destination);
+    source.start(context.currentTime);
+    source.stop(context.currentTime + 0.01);
+  }
+
+  async function ensureAudioContext() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) {
+      setAudioStatus("这个浏览器不支持网页声音，请改用 Safari 或 Chrome。", "error");
+      return null;
+    }
+
+    configureMobileAudioSession();
+
+    try {
+      if (!state.audioContext || state.audioContext.state === "closed") {
+        createAudioGraph(AudioContext);
+      }
+
+      const context = state.audioContext;
+      playUnlockPulse(context);
+
+      if (state.audioNeedsRecovery && context.state === "running") {
+        await context.suspend();
+      }
+
+      if (context.state !== "running") {
+        await context.resume();
+      }
+
+      state.audioNeedsRecovery = false;
+      if (context.state !== "running") {
+        setAudioStatus("声音仍被手机暂停，请再点一次播放，并检查媒体音量。", "error");
+        return null;
+      }
+
+      setAudioStatus("声音已开启", "ready");
+      return context;
+    } catch (error) {
+      console.warn("Audio could not be started", error);
+      setAudioStatus("声音启动失败。请调高媒体音量、关闭静音模式后再点播放。", "error");
+      return null;
+    }
+  }
+
+  async function playCurrentQuestion() {
     if (!state.current) createQuestion();
-    playQuestionAudio(state.current);
+    await playQuestionAudio(state.current);
   }
 
-  function playSelectedTimbrePreview() {
-    ensureAudioContext();
-    const context = state.audioContext;
+  async function playSelectedTimbrePreview() {
+    const context = await ensureAudioContext();
+    if (!context) return;
     const settings = getSettings();
     const notes = [settings.root, settings.root + 4, settings.root + 7, settings.root + 12];
     const start = context.currentTime + 0.08;
@@ -698,10 +761,10 @@
     });
   }
 
-  function playQuestionAudio(question) {
+  async function playQuestionAudio(question) {
     if (!question) return;
-    ensureAudioContext();
-    const context = state.audioContext;
+    const context = await ensureAudioContext();
+    if (!context) return;
     const start = context.currentTime + 0.08;
     const beat = 60 / question.tempo;
     const volume = Number(elements.volumeRange.value) / 100;
@@ -1065,6 +1128,15 @@
   window.addEventListener("appinstalled", () => {
     state.installPrompt = null;
     elements.installPanel.hidden = true;
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!state.audioContext) return;
+    if (document.hidden) {
+      state.audioNeedsRecovery = true;
+      return;
+    }
+    setAudioStatus("已回到训练器，点“播放题目”即可恢复声音。", "info");
   });
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
